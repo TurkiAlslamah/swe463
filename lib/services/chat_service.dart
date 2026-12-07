@@ -1,11 +1,12 @@
 import '../models/conversation.dart';
 import '../models/message.dart';
-import 'report_service.dart';
 
 /// Conversations and messages. Phase 3 will move this to the Supabase
 /// `conversations` and `messages` tables with Realtime; for now it uses
 /// sample data so the screens can be navigated.
 class ChatService {
+  static const String me = 'u1';
+
   static const Map<String, String> userNames = {
     'u1': 'Omar Alqahtani',
     'u2': 'Ahmed',
@@ -18,17 +19,31 @@ class ChatService {
 
   ChatService() {
     final now = DateTime.now();
-    const me = ReportService.currentUserId;
     _conversations.addAll([
-      Conversation(id: 'c1', reportId: 'r1', userA: me, userB: 'u2',
+      Conversation(
+          id: 'c1',
+          reportId: 'r1',
+          userA: me,
+          userB: 'u2',
           lastMessageAt: now.subtract(const Duration(minutes: 5))),
-      Conversation(id: 'c2', reportId: 'r3', userA: me, userB: 'u3',
+      Conversation(
+          id: 'c2',
+          reportId: 'r3',
+          userA: me,
+          userB: 'u3',
           lastMessageAt: now.subtract(const Duration(days: 1))),
-      Conversation(id: 'c3', reportId: 'r5', userA: me, userB: 'u4',
+      Conversation(
+          id: 'c3',
+          reportId: 'r5',
+          userA: me,
+          userB: 'u4',
           lastMessageAt: now.subtract(const Duration(days: 3))),
     ]);
     Message m(String id, String c, String s, String t, int minsAgo) => Message(
-        id: id, conversationId: c, senderId: s, text: t,
+        id: id,
+        conversationId: c,
+        senderId: s,
+        text: t,
         sentAt: now.subtract(Duration(minutes: minsAgo)));
     _messages['c1'] = [
       m('m1', 'c1', 'u2', 'Hi, I think the AirPods case is mine', 20),
@@ -51,7 +66,7 @@ class ChatService {
     final msg = Message(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       conversationId: conversationId,
-      senderId: ReportService.currentUserId,
+      senderId: me,
       text: text,
       sentAt: DateTime.now(),
     );

@@ -1,7 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/app_user.dart';
-import 'report_service.dart';
 import 'supabase_service.dart';
 
 /// An auth error whose message can be shown to the user as it is.
@@ -14,26 +13,19 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
-/// Sign in, sign up and sign out.
-///
-/// Uses Supabase Auth when the keys are provided. Without keys it keeps a
-/// temporary local session so the app can still be demonstrated: any
-/// @kfupm.edu.sa email and any password are accepted.
+/// Sign in, sign up and sign out with Supabase Auth.
 class AuthService {
   static const String _noConnection =
       'No connection. Check your internet and try again.';
 
-  AppUser? _localUser;
-
   /// The signed-in user, or null. Supabase restores a saved session here.
   AppUser? get currentUser {
-    if (!SupabaseService.isConfigured) return _localUser;
+    if (!SupabaseService.isConfigured) return null;
     final user = SupabaseService.client.auth.currentUser;
     return user == null ? null : _toAppUser(user);
   }
 
   /// Emits the user after every sign-in, sign-out or session refresh.
-  /// The local demo session never changes by itself, so it emits nothing.
   Stream<AppUser?> get changes {
     if (!SupabaseService.isConfigured) return const Stream<AppUser?>.empty();
     return SupabaseService.client.auth.onAuthStateChange.map((state) {
@@ -44,12 +36,7 @@ class AuthService {
 
   Future<AppUser> signIn(String email, String password) async {
     if (!SupabaseService.isConfigured) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      return _localUser = AppUser(
-        id: ReportService.currentUserId,
-        name: 'Omar Alqahtani',
-        email: email.trim(),
-      );
+      throw const AuthFailure(SupabaseService.missingKeys);
     }
     try {
       final res = await SupabaseService.client.auth.signInWithPassword(
@@ -70,12 +57,7 @@ class AuthService {
 
   Future<AppUser> signUp(String name, String email, String password) async {
     if (!SupabaseService.isConfigured) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      return _localUser = AppUser(
-        id: ReportService.currentUserId,
-        name: name.trim(),
-        email: email.trim(),
-      );
+      throw const AuthFailure(SupabaseService.missingKeys);
     }
     try {
       final res = await SupabaseService.client.auth.signUp(
@@ -101,7 +83,6 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    _localUser = null;
     if (!SupabaseService.isConfigured) return;
     try {
       await SupabaseService.client.auth.signOut();

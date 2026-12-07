@@ -4,11 +4,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:laqait/main.dart';
 
+import 'fakes.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<void> startApp(WidgetTester tester) async {
-    await tester.pumpWidget(const LaqaitApp());
+    await tester.pumpWidget(LaqaitApp(
+      authService: FakeAuthService(),
+      reportService: FakeReportService(),
+    ));
     // The splash screen opens Sign In by itself.
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();

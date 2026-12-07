@@ -1,8 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/report.dart';
-import 'local_report_store.dart';
 import 'supabase_service.dart';
 
 /// An error whose message can be shown to the user as it is.
@@ -15,19 +15,9 @@ class ReportFailure implements Exception {
   String toString() => message;
 }
 
-/// Repository for reports. Providers talk only to this class.
-///
-/// * Supabase keys provided -> `reports` table + `report-photos` bucket.
-/// * No keys (demo mode)    -> [LocalReportStore], a temporary memory store.
+/// Repository for reports: the Supabase `reports` table and the
+/// `report-photos` bucket. Providers talk only to this class.
 class ReportService {
-  ReportService({LocalReportStore? local})
-      : _local = local ?? LocalReportStore();
-
-  final LocalReportStore _local;
-
-  /// Id of the local demo user (owner of some sample reports).
-  static const String currentUserId = 'u1';
-
   static const List<String> categories = [
     'Electronics',
     'Keys',
@@ -41,11 +31,14 @@ class ReportService {
   static String buildingLabel(String buildingId) =>
       buildingId == 'library' ? 'Library' : 'Building $buildingId';
 
-  bool get _online => SupabaseService.isConfigured;
-  SupabaseClient get _db => SupabaseService.client;
+  SupabaseClient get _db {
+    if (!SupabaseService.isConfigured) {
+      throw const ReportFailure(SupabaseService.missingKeys);
+    }
+    return SupabaseService.client;
+  }
 
   Future<List<Report>> fetchReports() async {
-    if (!_online) return _local.fetchAll();
     final rows = await _db
         .from('reports')
         .select()
@@ -56,8 +49,6 @@ class ReportService {
   /// Uploads the photo (if any), saves the report and returns the stored
   /// copy, which carries the real id given by the database.
   Future<Report> addReport(Report report, {XFile? photo}) async {
-    if (!_online) return _local.add(report.copyWith(photoUrl: photo?.path));
-
     final uid = _db.auth.currentUser?.id;
     if (uid == null) {
       throw const ReportFailure('Your session ended. Sign in again.');
@@ -72,7 +63,6 @@ class ReportService {
   }
 
   Future<void> updateStatus(String id, ReportStatus status) async {
-    if (!_online) return _local.updateStatus(id, status);
     final rows = await _db
         .from('reports')
         .update({'status': status.name})
@@ -81,6 +71,25 @@ class ReportService {
     if (rows.isEmpty) {
       throw const ReportFailure('Only the owner can change this report.');
     }
+  }
+
+  /// Calls [onChange] whenever anyone posts a report or changes its status,
+  /// so every screen stays up to date. Returns a function that stops it.
+  VoidCallback listen(ValueChanged<Report> onChange) {
+    final db = _db;
+    final channel = db
+        .channel('reports-feed')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'reports',
+          callback: (payload) {
+            if (payload.newRecord.isEmpty) return;
+            onChange(Report.fromMap(payload.newRecord));
+          },
+        )
+        .subscribe();
+    return () => db.removeChannel(channel);
   }
 
   Future<String> _uploadPhoto(String uid, XFile photo) async {

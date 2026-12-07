@@ -1,6 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laqait/models/report.dart';
+import 'package:laqait/providers/reports_provider.dart';
+import 'package:laqait/services/report_cache.dart';
 import 'package:laqait/services/report_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
 
 Report _draft() => Report(
       id: '',
@@ -15,6 +20,9 @@ Report _draft() => Report(
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('Report model', () {
     test('survives a toMap / fromMap round trip', () {
       final r = _draft().copyWith(id: 'abc');
@@ -44,29 +52,114 @@ void main() {
       expect(r.occurredAt.toUtc(), DateTime.utc(2026, 10, 15, 7, 30));
       expect(r.description, '');
     });
-  });
-
-  group('ReportService (local demo store)', () {
-    test('a new report gets an id and appears first', () async {
-      final service = ReportService();
-      final saved = await service.addReport(_draft());
-      expect(saved.id, isNotEmpty);
-      final all = await service.fetchReports();
-      expect(all.first.id, saved.id);
-      expect(all.first.title, 'Blue umbrella');
-    });
-
-    test('updateStatus marks a report as recovered', () async {
-      final service = ReportService();
-      final first = (await service.fetchReports()).first;
-      await service.updateStatus(first.id, ReportStatus.recovered);
-      final again = (await service.fetchReports()).first;
-      expect(again.status, ReportStatus.recovered);
-    });
 
     test('describe() keeps ReportFailure messages', () {
       expect(ReportService.describe(const ReportFailure('Oops')), 'Oops');
       expect(ReportService.describe(Exception('x')), contains('No connection'));
     });
   });
+
+  group('ReportCache', () {
+    test('saves and reads back the same reports', () async {
+      final cache = ReportCache();
+      expect(await cache.load(), isNull);
+
+      await cache.save(sampleReports());
+      final saved = await cache.load();
+      expect(saved, isNotNull);
+      expect(saved!.reports.length, sampleReports().length);
+      expect(saved.reports.first.title, 'Black AirPods case');
+      expect(DateTime.now().difference(saved.savedAt).inMinutes, 0);
+
+      await cache.clear();
+      expect(await cache.load(), isNull);
+    });
+
+    test('a broken saved copy is ignored', () async {
+      SharedPreferences.setMockInitialValues({'reports_cache_v1': '{oops'});
+      expect(await ReportCache().load(), isNull);
+    });
+  });
+
+  group('ReportsProvider offline and live updates', () {
+    test('shows the saved copy when the server cannot be reached', () async {
+      final service = FakeReportService();
+      await ReportsProvider(service: service).loadReports(); // fills cache
+
+      service.offline = true;
+      final provider = ReportsProvider(service: service);
+      await provider.loadReports();
+      expect(provider.error, isNull);
+      expect(provider.isOffline, isTrue);
+      expect(provider.lastUpdated, isNotNull);
+      expect(provider.reports, isNotEmpty);
+
+      service.offline = false;
+      await provider.loadReports();
+      expect(provider.isOffline, isFalse);
+    });
+
+    test('shows an error when offline with nothing saved', () async {
+      final provider =
+          ReportsProvider(service: FakeReportService()..offline = true);
+      await provider.loadReports();
+      expect(provider.reports, isEmpty);
+      expect(provider.isOffline, isFalse);
+      expect(provider.error, contains('No connection'));
+    });
+
+    test('a report posted on another phone appears at once', () async {
+      final service = FakeReportService();
+      final provider = ReportsProvider(service: service)..setUser(me);
+      await provider.loadReports();
+      expect(service.isListening, isTrue);
+
+      service.push(_draft().copyWith(id: 'new1'));
+      expect(provider.byId('new1')?.title, 'Blue umbrella');
+
+      service
+          .push(_draft().copyWith(id: 'new1', status: ReportStatus.recovered));
+      expect(provider.byId('new1')?.status, ReportStatus.recovered);
+      expect(provider.reports.where((r) => r.id == 'new1').length, 1);
+    });
+
+    test('signing out clears reports and stops listening', () async {
+      final service = FakeReportService();
+      final provider = ReportsProvider(service: service)..setUser(me);
+      await provider.loadReports();
+      expect(provider.mine, isNotEmpty);
+
+      provider.setUser(null);
+      expect(provider.reports, isEmpty);
+      expect(service.isListening, isFalse);
+      expect(await ReportCache().load(), isNull);
+    });
+
+    test('a new report goes first and offline posting fails', () async {
+      final service = FakeReportService();
+      final provider = ReportsProvider(service: service);
+      await provider.loadReports();
+
+      final saved = await provider
+          .addReport(_draft().copyWith(id: '').copyWithDate(DateTime.now()));
+      expect(provider.reports.first.id, saved.id);
+
+      service.offline = true;
+      expect(() => provider.addReport(_draft()), throwsA(isA<ReportFailure>()));
+    });
+  });
+}
+
+extension on Report {
+  Report copyWithDate(DateTime when) => Report(
+        id: id,
+        type: type,
+        title: title,
+        description: description,
+        category: category,
+        buildingId: buildingId,
+        occurredAt: when,
+        status: status,
+        ownerId: ownerId,
+      );
 }

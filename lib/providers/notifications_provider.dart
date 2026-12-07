@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/match_notification.dart';
-import '../services/report_service.dart';
 import '../services/supabase_service.dart';
 
 /// Smart-match notifications and the unread count shown on the Home bell.
@@ -22,14 +21,14 @@ class NotificationsProvider extends ChangeNotifier {
     items = const [
       MatchNotification(
         id: 'n1',
-        userId: ReportService.currentUserId,
+        userId: 'u1',
         lostReportId: 'r8',
         foundReportId: 'r6',
         isRead: false,
       ),
       MatchNotification(
         id: 'n2',
-        userId: ReportService.currentUserId,
+        userId: 'u1',
         lostReportId: 'r7',
         foundReportId: 'r1',
         isRead: true,

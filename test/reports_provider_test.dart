@@ -4,6 +4,8 @@ import 'package:laqait/providers/reports_provider.dart';
 import 'package:laqait/providers/saved_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fakes.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -11,7 +13,8 @@ void main() {
     late ReportsProvider provider;
 
     setUp(() async {
-      provider = ReportsProvider();
+      SharedPreferences.setMockInitialValues({});
+      provider = ReportsProvider(service: FakeReportService());
       await provider.loadReports();
     });
 

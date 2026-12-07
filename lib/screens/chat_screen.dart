@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/chat_provider.dart';
 import '../providers/reports_provider.dart';
-import '../services/report_service.dart';
+import '../services/chat_service.dart';
 
 /// Frame 10 - one conversation, with its report linked at the top (F4).
 class ChatScreen extends StatefulWidget {
@@ -42,9 +42,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(conversation == null
-            ? 'Chat'
-            : chat.nameOf(conversation.userB)),
+        title: Text(
+            conversation == null ? 'Chat' : chat.nameOf(conversation.userB)),
       ),
       body: Column(
         children: [
@@ -62,14 +61,14 @@ class _ChatScreenState extends State<ChatScreen> {
               itemCount: messages.length,
               itemBuilder: (context, i) {
                 final m = messages[i];
-                final mine = m.senderId == ReportService.currentUserId;
+                final mine = m.senderId == ChatService.me;
                 return Align(
                   alignment:
                       mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     constraints: const BoxConstraints(maxWidth: 260),
                     decoration: BoxDecoration(
                       color: mine

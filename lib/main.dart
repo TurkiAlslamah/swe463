@@ -8,49 +8,53 @@ import 'providers/chat_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'providers/reports_provider.dart';
 import 'providers/saved_provider.dart';
+import 'services/auth_service.dart';
+import 'services/report_service.dart';
 import 'services/supabase_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Connects to Supabase only when keys are given with
-  // --dart-define-from-file=env.json. Without them the app runs in
-  // local demo mode on sample data.
+  // Keys come from --dart-define-from-file=env.json (see README).
   await SupabaseService.init();
   runApp(const LaqaitApp());
 }
 
+/// The services are created here; tests pass in-memory fakes instead.
 class LaqaitApp extends StatefulWidget {
-  const LaqaitApp({super.key});
+  const LaqaitApp({super.key, this.authService, this.reportService});
+
+  final AuthService? authService;
+  final ReportService? reportService;
 
   @override
   State<LaqaitApp> createState() => _LaqaitAppState();
 }
 
 class _LaqaitAppState extends State<LaqaitApp> {
-  final AuthProvider _auth = AuthProvider();
-  final ReportsProvider _reports = ReportsProvider();
+  late final AuthProvider _auth = AuthProvider(service: widget.authService);
+  late final ReportsProvider _reports =
+      ReportsProvider(service: widget.reportService);
   late final GoRouter _router = createRouter(_auth);
-  String? _lastUserId;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _auth.addListener(_onAuthChanged);
     _onAuthChanged();
+    // Catch up on anything missed while the app was in the background.
+    _lifecycle = AppLifecycleListener(onResume: () {
+      if (_auth.isSignedIn) _reports.loadReports();
+    });
   }
 
-  /// Reloads the reports for each new user and clears them on sign-out.
-  void _onAuthChanged() {
-    final userId = _auth.user?.id;
-    if (userId == _lastUserId) return;
-    _lastUserId = userId;
-    _reports.setUser(userId);
-    if (userId != null) _reports.loadReports();
-  }
+  /// Loads each user's data after sign-in and clears it on sign-out.
+  void _onAuthChanged() => _reports.setUser(_auth.user?.id);
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _auth.removeListener(_onAuthChanged);
     _router.dispose();
     _reports.dispose();
