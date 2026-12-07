@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import '../models/building.dart';
 import '../models/report.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_provider.dart';
 import '../providers/reports_provider.dart';
 import '../providers/saved_provider.dart';
 import '../services/building_service.dart';
+import '../services/chat_service.dart';
 import '../services/report_service.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/report_photo.dart';
@@ -77,6 +79,19 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
           content: Text('Could not update the report. ${e.toString()}')));
     } finally {
       if (mounted) setState(() => _updating = false);
+    }
+  }
+
+  /// Opens the chat with the other person (creates it the first time).
+  Future<void> _message(Report report) async {
+    final chat = context.read<ChatProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final id = await chat.startChat(report.id);
+      if (mounted) context.push('/chats/$id');
+    } catch (e) {
+      messenger
+          .showSnackBar(SnackBar(content: Text(ChatService.describe(e))));
     }
   }
 
@@ -191,8 +206,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                   label: Text(recovered ? 'Recovered' : 'Mark as recovered'),
                 )
               : FilledButton(
-                  // F4 (chat) is Phase 4 work: this opens the sample chat.
-                  onPressed: () => context.push('/chats/c1'),
+                  onPressed: () => _message(report),
                   child: Text(report.type == ReportType.found
                       ? 'Message finder'
                       : 'Message owner'),

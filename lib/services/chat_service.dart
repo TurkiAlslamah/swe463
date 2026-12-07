@@ -1,76 +1,144 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/conversation.dart';
 import '../models/message.dart';
+import 'supabase_service.dart';
 
-/// Conversations and messages. Phase 3 will move this to the Supabase
-/// `conversations` and `messages` tables with Realtime; for now it uses
-/// sample data so the screens can be navigated.
+/// A chat error whose message can be shown to the user as it is.
+class ChatFailure implements Exception {
+  const ChatFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Chat (F4): the Supabase `conversations` and `messages` tables, the
+/// functions in supabase/schema.sql, and Realtime for new messages.
 class ChatService {
-  static const String me = 'u1';
-
-  static const Map<String, String> userNames = {
-    'u1': 'Omar Alqahtani',
-    'u2': 'Ahmed',
-    'u3': 'Saad',
-    'u4': 'Khalid',
-  };
-
-  final List<Conversation> _conversations = [];
-  final Map<String, List<Message>> _messages = {};
-
-  ChatService() {
-    final now = DateTime.now();
-    _conversations.addAll([
-      Conversation(
-          id: 'c1',
-          reportId: 'r1',
-          userA: me,
-          userB: 'u2',
-          lastMessageAt: now.subtract(const Duration(minutes: 5))),
-      Conversation(
-          id: 'c2',
-          reportId: 'r3',
-          userA: me,
-          userB: 'u3',
-          lastMessageAt: now.subtract(const Duration(days: 1))),
-      Conversation(
-          id: 'c3',
-          reportId: 'r5',
-          userA: me,
-          userB: 'u4',
-          lastMessageAt: now.subtract(const Duration(days: 3))),
-    ]);
-    Message m(String id, String c, String s, String t, int minsAgo) => Message(
-        id: id,
-        conversationId: c,
-        senderId: s,
-        text: t,
-        sentAt: now.subtract(Duration(minutes: minsAgo)));
-    _messages['c1'] = [
-      m('m1', 'c1', 'u2', 'Hi, I think the AirPods case is mine', 20),
-      m('m2', 'c1', me, 'What color is the case?', 18),
-      m('m3', 'c1', 'u2', 'Black, with a scratch on the lid', 15),
-      m('m4', 'c1', me, 'Yes. I\'m in Building 22 now', 12),
-      m('m5', 'c1', 'u2', 'Is it still in Building 22?', 5),
-    ];
-    _messages['c2'] = [m('m6', 'c2', 'u3', 'Thanks, I got the keys', 1440)];
-    _messages['c3'] = [m('m7', 'c3', 'u4', 'Where can we meet?', 4320)];
+  SupabaseClient get _db {
+    if (!SupabaseService.isConfigured) {
+      throw const ChatFailure(SupabaseService.missingKeys);
+    }
+    return SupabaseService.client;
   }
 
-  Future<List<Conversation>> fetchConversations() async =>
-      List<Conversation>.from(_conversations);
+  /// The signed-in user's chats, newest message first.
+  Future<List<Conversation>> fetchConversations() async {
+    final rows = await _db
+        .from('conversations')
+        .select()
+        .order('last_message_at', ascending: false);
+    return rows.map(Conversation.fromMap).toList();
+  }
 
-  Future<List<Message>> fetchMessages(String conversationId) async =>
-      List<Message>.from(_messages[conversationId] ?? const []);
+  /// Unread messages per conversation id (chats with none are left out).
+  Future<Map<String, int>> fetchUnreadCounts() async {
+    final rows = await _db.rpc('unread_counts') as List;
+    return {
+      for (final row in rows.cast<Map<String, dynamic>>())
+        row['conversation_id'] as String: row['unread'] as int,
+    };
+  }
+
+  /// Display names for user ids, read from `profiles`.
+  Future<Map<String, String>> fetchNames(Iterable<String> userIds) async {
+    final ids = userIds.toSet().toList();
+    if (ids.isEmpty) return {};
+    final rows = await _db
+        .from('profiles')
+        .select('id, name, email')
+        .inFilter('id', ids);
+    return {
+      for (final row in rows)
+        row['id'] as String: displayName(
+          row['name'] as String? ?? '',
+          row['email'] as String? ?? '',
+        ),
+    };
+  }
+
+  Future<List<Message>> fetchMessages(String conversationId) async {
+    final rows = await _db
+        .from('messages')
+        .select()
+        .eq('conversation_id', conversationId)
+        .order('sent_at');
+    return rows.map(Message.fromMap).toList();
+  }
 
   Future<Message> sendMessage(String conversationId, String text) async {
-    final msg = Message(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      conversationId: conversationId,
-      senderId: me,
-      text: text,
-      sentAt: DateTime.now(),
+    final row = await _db
+        .from('messages')
+        .insert({'conversation_id': conversationId, 'text': text})
+        .select()
+        .single();
+    return Message.fromMap(row);
+  }
+
+  /// Returns the chat about this report, creating it the first time.
+  Future<Conversation> startConversation(String reportId) async {
+    final row = await _db.rpc(
+      'start_conversation',
+      params: {'p_report_id': reportId},
     );
-    _messages.putIfAbsent(conversationId, () => []).add(msg);
-    return msg;
+    return Conversation.fromMap(Map<String, dynamic>.from(row as Map));
+  }
+
+  Future<void> markRead(String conversationId) async {
+    await _db.rpc(
+      'mark_conversation_read',
+      params: {'p_conversation_id': conversationId},
+    );
+  }
+
+  /// Listens for new messages and chat updates. The read policies decide
+  /// what arrives, so only the user's own chats do. Returns a stop function.
+  VoidCallback listen({
+    required ValueChanged<Message> onMessage,
+    required ValueChanged<Conversation> onConversation,
+  }) {
+    final db = _db;
+    final channel = db
+        .channel('chat-feed')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          callback: (payload) => onMessage(Message.fromMap(payload.newRecord)),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'conversations',
+          callback: (payload) {
+            if (payload.newRecord.isEmpty) return;
+            onConversation(Conversation.fromMap(payload.newRecord));
+          },
+        )
+        .subscribe();
+    return () => db.removeChannel(channel);
+  }
+
+  /// "Sara Ahmed" -> "Sara A."; an empty name falls back to the email.
+  static String displayName(String name, String email) {
+    final parts = name.trim().split(RegExp(r'\s+'))
+      ..removeWhere((p) => p.isEmpty);
+    if (parts.isEmpty) return email.split('@').first;
+    if (parts.length == 1) return parts.first;
+    return '${parts.first} ${parts.last[0].toUpperCase()}.';
+  }
+
+  /// Turns any error into a short message for a SnackBar or error state.
+  static String describe(Object error) {
+    if (error is ChatFailure) return error.message;
+    if (error is PostgrestException) {
+      // Messages raised in supabase/schema.sql, e.g. "This is your own report".
+      if (error.code == 'P0001') return error.message;
+      return 'Server error: ${error.message}';
+    }
+    return 'No connection. Check your internet and try again.';
   }
 }

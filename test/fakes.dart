@@ -3,8 +3,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:laqait/models/app_user.dart';
+import 'package:laqait/models/conversation.dart';
+import 'package:laqait/models/message.dart';
 import 'package:laqait/models/report.dart';
 import 'package:laqait/services/auth_service.dart';
+import 'package:laqait/services/chat_service.dart';
 import 'package:laqait/services/report_service.dart';
 
 const String me = 'u1';
@@ -87,6 +90,116 @@ class FakeReportService implements ReportService {
       _reports[i] = report;
     }
     _listener?.call(report);
+  }
+}
+
+/// Chats kept in memory for [userId]. Call [receive] to act like the other
+/// person sending a message through Realtime.
+class FakeChatService implements ChatService {
+  FakeChatService({this.userId = me, Map<String, String>? reportOwners})
+      : reportOwners =
+            reportOwners ?? {for (final r in sampleReports()) r.id: r.ownerId};
+
+  final String userId;
+  final Map<String, String> reportOwners;
+  final List<Conversation> conversations = [];
+  final Map<String, List<Message>> messages = {};
+  final Map<String, String> names = {'u2': 'Sara A.', 'u3': 'Mohammed K.'};
+  final Map<String, int> unread = {};
+  final List<String> markedRead = [];
+  bool offline = false;
+  ValueChanged<Message>? _onMessage;
+  int _nextId = 1;
+
+  static const ChatFailure _noConnection =
+      ChatFailure('No connection. Check your internet and try again.');
+
+  bool get isListening => _onMessage != null;
+
+  @override
+  Future<List<Conversation>> fetchConversations() async {
+    if (offline) throw _noConnection;
+    return List.of(conversations)
+      ..sort((a, b) => b.lastMessageAt.compareTo(a.lastMessageAt));
+  }
+
+  @override
+  Future<Map<String, int>> fetchUnreadCounts() async {
+    if (offline) throw _noConnection;
+    return Map.of(unread);
+  }
+
+  @override
+  Future<Map<String, String>> fetchNames(Iterable<String> userIds) async => {
+        for (final id in userIds)
+          if (names.containsKey(id)) id: names[id]!,
+      };
+
+  @override
+  Future<List<Message>> fetchMessages(String conversationId) async {
+    if (offline) throw _noConnection;
+    return List.of(messages[conversationId] ?? const <Message>[]);
+  }
+
+  @override
+  Future<Message> sendMessage(String conversationId, String text) async {
+    if (offline) throw _noConnection;
+    final m = Message(
+      id: 'm${_nextId++}',
+      conversationId: conversationId,
+      senderId: userId,
+      text: text,
+      sentAt: DateTime.now(),
+    );
+    messages.putIfAbsent(conversationId, () => []).add(m);
+    return m;
+  }
+
+  @override
+  Future<Conversation> startConversation(String reportId) async {
+    if (offline) throw _noConnection;
+    final owner = reportOwners[reportId];
+    if (owner == null) throw const ChatFailure('Report not found');
+    if (owner == userId) throw const ChatFailure('This is your own report');
+    for (final c in conversations) {
+      if (c.reportId == reportId && c.userA == userId) return c;
+    }
+    final c = Conversation(
+      id: 'c${_nextId++}',
+      reportId: reportId,
+      userA: userId,
+      userB: owner,
+      lastMessageAt: DateTime.now(),
+    );
+    conversations.add(c);
+    return c;
+  }
+
+  @override
+  Future<void> markRead(String conversationId) async =>
+      markedRead.add(conversationId);
+
+  @override
+  VoidCallback listen({
+    required ValueChanged<Message> onMessage,
+    required ValueChanged<Conversation> onConversation,
+  }) {
+    _onMessage = onMessage;
+    return () => _onMessage = null;
+  }
+
+  /// The other person sent [text] in [conversationId].
+  Message receive(String conversationId, String text, {String from = 'u2'}) {
+    final m = Message(
+      id: 'm${_nextId++}',
+      conversationId: conversationId,
+      senderId: from,
+      text: text,
+      sentAt: DateTime.now(),
+    );
+    messages.putIfAbsent(conversationId, () => []).add(m);
+    _onMessage?.call(m);
+    return m;
   }
 }
 

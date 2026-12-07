@@ -9,6 +9,7 @@ import 'providers/notifications_provider.dart';
 import 'providers/reports_provider.dart';
 import 'providers/saved_provider.dart';
 import 'services/auth_service.dart';
+import 'services/chat_service.dart';
 import 'services/report_service.dart';
 import 'services/supabase_service.dart';
 import 'theme/app_theme.dart';
@@ -22,10 +23,16 @@ Future<void> main() async {
 
 /// The services are created here; tests pass in-memory fakes instead.
 class LaqaitApp extends StatefulWidget {
-  const LaqaitApp({super.key, this.authService, this.reportService});
+  const LaqaitApp({
+    super.key,
+    this.authService,
+    this.reportService,
+    this.chatService,
+  });
 
   final AuthService? authService;
   final ReportService? reportService;
+  final ChatService? chatService;
 
   @override
   State<LaqaitApp> createState() => _LaqaitAppState();
@@ -35,6 +42,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
   late final AuthProvider _auth = AuthProvider(service: widget.authService);
   late final ReportsProvider _reports =
       ReportsProvider(service: widget.reportService);
+  late final ChatProvider _chat = ChatProvider(service: widget.chatService);
   late final GoRouter _router = createRouter(_auth);
   late final AppLifecycleListener _lifecycle;
 
@@ -45,12 +53,18 @@ class _LaqaitAppState extends State<LaqaitApp> {
     _onAuthChanged();
     // Catch up on anything missed while the app was in the background.
     _lifecycle = AppLifecycleListener(onResume: () {
-      if (_auth.isSignedIn) _reports.loadReports();
+      if (!_auth.isSignedIn) return;
+      _reports.loadReports();
+      _chat.loadConversations();
     });
   }
 
   /// Loads each user's data after sign-in and clears it on sign-out.
-  void _onAuthChanged() => _reports.setUser(_auth.user?.id);
+  void _onAuthChanged() {
+    final userId = _auth.user?.id;
+    _reports.setUser(userId);
+    _chat.setUser(userId);
+  }
 
   @override
   void dispose() {
@@ -58,6 +72,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
     _auth.removeListener(_onAuthChanged);
     _router.dispose();
     _reports.dispose();
+    _chat.dispose();
     _auth.dispose();
     super.dispose();
   }
@@ -68,8 +83,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: _auth),
         ChangeNotifierProvider<ReportsProvider>.value(value: _reports),
-        ChangeNotifierProvider(
-            create: (_) => ChatProvider()..loadConversations()),
+        ChangeNotifierProvider<ChatProvider>.value(value: _chat),
         ChangeNotifierProvider(create: (_) => NotificationsProvider()..load()),
         ChangeNotifierProvider(create: (_) => SavedProvider()..load()),
       ],

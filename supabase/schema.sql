@@ -139,6 +139,11 @@ create table if not exists public.conversations (
   check (user_a <> user_b)
 );
 
+-- Who wrote last, and when each person last opened the chat (unread counts).
+alter table public.conversations add column if not exists last_sender_id uuid;
+alter table public.conversations add column if not exists user_a_read_at timestamptz;
+alter table public.conversations add column if not exists user_b_read_at timestamptz;
+
 create index if not exists conversations_user_a_idx on public.conversations (user_a);
 create index if not exists conversations_user_b_idx on public.conversations (user_b);
 
@@ -190,7 +195,8 @@ create policy "Members can send messages"
     )
   );
 
--- Keeps the chat list sorted by the newest message.
+-- Keeps the chat list sorted by the newest message. Sending a message also
+-- counts as reading the chat.
 create or replace function public.touch_conversation()
 returns trigger
 language plpgsql
@@ -200,7 +206,12 @@ as $$
 begin
   update public.conversations
      set last_message = left(new.text, 200),
-         last_message_at = new.sent_at
+         last_message_at = new.sent_at,
+         last_sender_id = new.sender_id,
+         user_a_read_at = case when user_a = new.sender_id
+                               then new.sent_at else user_a_read_at end,
+         user_b_read_at = case when user_b = new.sender_id
+                               then new.sent_at else user_b_read_at end
    where id = new.conversation_id;
   return new;
 end;
@@ -249,6 +260,46 @@ $$;
 
 revoke all on function public.start_conversation(uuid) from public, anon;
 grant execute on function public.start_conversation(uuid) to authenticated;
+
+-- Called when a chat is opened: everything in it now counts as read.
+create or replace function public.mark_conversation_read(p_conversation_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.conversations
+     set user_a_read_at = case when user_a = auth.uid() then now() else user_a_read_at end,
+         user_b_read_at = case when user_b = auth.uid() then now() else user_b_read_at end
+   where id = p_conversation_id
+     and auth.uid() in (user_a, user_b);
+$$;
+
+revoke all on function public.mark_conversation_read(uuid) from public, anon;
+grant execute on function public.mark_conversation_read(uuid) to authenticated;
+
+-- Unread messages per chat for the signed-in user (badge on the Chats tab).
+-- Runs with the caller's rights, so the read policies above still apply.
+create or replace function public.unread_counts()
+returns table (conversation_id uuid, unread integer)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select c.id, count(m.id)::integer
+    from public.conversations c
+    join public.messages m on m.conversation_id = c.id
+   where m.sender_id <> (select auth.uid())
+     and m.sent_at > coalesce(
+           case when c.user_a = (select auth.uid()) then c.user_a_read_at
+                else c.user_b_read_at end,
+           '-infinity'::timestamptz)
+   group by c.id;
+$$;
+
+revoke all on function public.unread_counts() from public, anon;
+grant execute on function public.unread_counts() to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 5) Smart-match notifications (Feature F6).

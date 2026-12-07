@@ -1,3 +1,4 @@
+/// One chat message (Supabase `messages` table).
 class Message {
   final String id;
   final String conversationId;
@@ -19,7 +20,8 @@ class Message {
       conversationId: map['conversation_id'] as String,
       senderId: map['sender_id'] as String,
       text: map['text'] as String,
-      sentAt: DateTime.parse(map['sent_at'] as String),
+      // Supabase stores UTC; show it in the phone's time zone.
+      sentAt: DateTime.parse(map['sent_at'] as String).toLocal(),
     );
   }
 
@@ -28,8 +30,6 @@ class Message {
         'conversation_id': conversationId,
         'sender_id': senderId,
         'text': text,
-        'sent_at': sentAt.toIso8601String(),
+        'sent_at': sentAt.toUtc().toIso8601String(),
       };
 }
-
-// Reviewed by Faisal

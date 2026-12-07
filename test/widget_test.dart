@@ -13,6 +13,7 @@ void main() {
     await tester.pumpWidget(LaqaitApp(
       authService: FakeAuthService(),
       reportService: FakeReportService(),
+      chatService: FakeChatService(),
     ));
     // The splash screen opens Sign In by itself.
     await tester.pump(const Duration(seconds: 2));
