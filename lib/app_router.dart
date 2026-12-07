@@ -20,6 +20,7 @@ import 'screens/search_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/sign_up_screen.dart';
 import 'screens/splash_screen.dart';
+import 'theme/app_colors.dart';
 
 /// Routes follow the navigation flow in Section 3 of the Phase 2 document.
 GoRouter createRouter(AuthProvider auth) {
@@ -127,8 +128,7 @@ class MainShell extends StatelessWidget {
             label: 'Search',
           ),
           const NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+            icon: _ReportButton(),
             label: 'Report',
           ),
           NavigationDestination(
@@ -151,6 +151,46 @@ class MainShell extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The middle tab: a clay circle with a plus, so posting stands out.
+class _ReportButton extends StatelessWidget {
+  const _ReportButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    // Takes an icon's 24 px in the layout (so the label lines up with the
+    // other tabs) but paints a bigger circle.
+    return SizedBox.square(
+      dimension: 24,
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        maxWidth: 46,
+        maxHeight: 46,
+        child: _circle(colors),
+      ),
+    );
+  }
+
+  Widget _circle(AppColors colors) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        color: colors.brand,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: colors.brand.withValues(alpha: 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Icon(Icons.add, color: colors.onBrand, size: 26),
     );
   }
 }
