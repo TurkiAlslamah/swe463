@@ -188,6 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: recent.length,
         itemBuilder: (context, i) => ReportCard(
           report: recent[i],
+          showType: true,
           onTap: () => context.push('/reports/${recent[i].id}'),
         ),
       ),
