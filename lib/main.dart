@@ -9,6 +9,7 @@ import 'providers/notifications_provider.dart';
 import 'providers/reports_provider.dart';
 import 'providers/saved_provider.dart';
 import 'services/supabase_service.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,11 +72,9 @@ class _LaqaitAppState extends State<LaqaitApp> {
       child: MaterialApp.router(
         title: 'Laqait',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorSchemeSeed: const Color(0xFF006A67),
-          brightness: Brightness.light,
-        ),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.system,
         routerConfig: _router,
       ),
     );
