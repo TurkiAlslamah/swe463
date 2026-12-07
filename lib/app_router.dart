@@ -7,27 +7,38 @@ import 'screens/chat_screen.dart';
 import 'screens/chats_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/map_picker_screen.dart';
+import 'screens/map_view_screen.dart';
 import 'screens/new_report_screen.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/report_details_screen.dart';
 import 'screens/saved_reports_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/sign_up_screen.dart';
+import 'screens/splash_screen.dart';
 
 /// Routes follow the navigation flow in Section 3 of the Phase 2 document.
 GoRouter createRouter(AuthProvider auth) {
   return GoRouter(
-    initialLocation: '/sign-in',
+    initialLocation: '/splash',
     refreshListenable: auth,
     redirect: (context, state) {
       final loc = state.matchedLocation;
-      final onAuthPage = loc == '/sign-in' || loc == '/sign-up';
-      if (!auth.isSignedIn && !onAuthPage) return '/sign-in';
-      if (auth.isSignedIn && onAuthPage) return '/home';
+      // Splash decides by itself where to go next.
+      if (loc == '/splash') return null;
+      final isPublic =
+          loc == '/onboarding' || loc == '/sign-in' || loc == '/sign-up';
+      if (!auth.isSignedIn && !isPublic) return '/sign-in';
+      if (auth.isSignedIn && isPublic) return '/home';
       return null;
     },
     routes: [
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+      GoRoute(
+        path: '/onboarding',
+        builder: (_, __) => const OnboardingScreen(),
+      ),
       GoRoute(path: '/sign-in', builder: (_, __) => const SignInScreen()),
       GoRoute(path: '/sign-up', builder: (_, __) => const SignUpScreen()),
 
@@ -42,13 +53,15 @@ GoRouter createRouter(AuthProvider auth) {
             GoRoute(path: '/search', builder: (_, __) => const SearchScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/report', builder: (_, __) => const NewReportScreen()),
+            GoRoute(
+                path: '/report', builder: (_, __) => const NewReportScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/chats', builder: (_, __) => const ChatsScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/account', builder: (_, __) => const AccountScreen()),
+            GoRoute(
+                path: '/account', builder: (_, __) => const AccountScreen()),
           ]),
         ],
       ),
@@ -57,6 +70,12 @@ GoRouter createRouter(AuthProvider auth) {
       GoRoute(
         path: '/notifications',
         builder: (_, __) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/map',
+        builder: (_, state) => MapViewScreen(
+          focusBuildingId: state.uri.queryParameters['building'],
+        ),
       ),
       GoRoute(
         path: '/map-picker',

@@ -9,7 +9,9 @@ void main() {
 
   Future<void> startApp(WidgetTester tester) async {
     await tester.pumpWidget(const LaqaitApp());
-    await tester.pump(const Duration(seconds: 1));
+    // The splash screen opens Sign In by itself.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('App starts on the Sign In screen', (tester) async {
