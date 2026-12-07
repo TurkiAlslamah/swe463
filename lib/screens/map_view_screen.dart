@@ -85,6 +85,8 @@ class _MapViewScreenState extends State<MapViewScreen> {
                 for (final e in groups.entries)
                   CampusMapPin(
                     buildingId: e.key,
+                    // Sit just above the building number.
+                    offset: const Offset(0, -12),
                     child: GestureDetector(
                       onTap: () => _openBuilding(e.key, e.value),
                       child: MapPinMarker(

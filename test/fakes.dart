@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:laqait/models/app_user.dart';
 import 'package:laqait/models/conversation.dart';
+import 'package:laqait/models/match_notification.dart';
 import 'package:laqait/models/message.dart';
 import 'package:laqait/models/report.dart';
 import 'package:laqait/services/auth_service.dart';
 import 'package:laqait/services/chat_service.dart';
+import 'package:laqait/services/notification_service.dart';
 import 'package:laqait/services/report_service.dart';
 
 const String me = 'u1';
@@ -202,6 +204,66 @@ class FakeChatService implements ChatService {
     return m;
   }
 }
+
+/// Alerts kept in memory. Call [arrive] to act like the match trigger
+/// creating an alert while the app is open.
+class FakeNotificationService implements NotificationService {
+  FakeNotificationService({List<MatchNotification>? items})
+      : items = items ?? [];
+
+  final List<MatchNotification> items;
+  bool offline = false;
+  ValueChanged<MatchNotification>? _onNew;
+
+  static const ReportFailure _noConnection =
+      ReportFailure('No connection. Check your internet and try again.');
+
+  bool get isListening => _onNew != null;
+
+  @override
+  Future<List<MatchNotification>> fetch() async {
+    if (offline) throw _noConnection;
+    return List.of(items);
+  }
+
+  @override
+  Future<void> markRead(String id) async {
+    if (offline) throw _noConnection;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].id == id) items[i] = items[i].copyWith(isRead: true);
+    }
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    if (offline) throw _noConnection;
+    for (var i = 0; i < items.length; i++) {
+      items[i] = items[i].copyWith(isRead: true);
+    }
+  }
+
+  @override
+  VoidCallback listen(ValueChanged<MatchNotification> onNew) {
+    _onNew = onNew;
+    return () => _onNew = null;
+  }
+
+  void arrive(MatchNotification n) {
+    items.insert(0, n);
+    _onNew?.call(n);
+  }
+}
+
+MatchNotification matchAlert(String id,
+        {String lost = 'r8', String found = 'r6', bool read = false}) =>
+    MatchNotification(
+      id: id,
+      userId: me,
+      lostReportId: lost,
+      foundReportId: found,
+      isRead: read,
+      createdAt: DateTime.now(),
+    );
 
 /// The reports from the Figma frames, as test data.
 List<Report> sampleReports() {

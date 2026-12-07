@@ -14,6 +14,7 @@ void main() {
       authService: FakeAuthService(),
       reportService: FakeReportService(),
       chatService: FakeChatService(),
+      notificationService: FakeNotificationService(),
     ));
     // The splash screen opens Sign In by itself.
     await tester.pump(const Duration(seconds: 2));

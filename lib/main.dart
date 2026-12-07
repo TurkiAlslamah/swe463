@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'app_router.dart';
+import 'models/match_notification.dart';
 import 'providers/auth_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/notifications_provider.dart';
@@ -10,6 +13,7 @@ import 'providers/reports_provider.dart';
 import 'providers/saved_provider.dart';
 import 'services/auth_service.dart';
 import 'services/chat_service.dart';
+import 'services/notification_service.dart';
 import 'services/report_service.dart';
 import 'services/supabase_service.dart';
 import 'theme/app_theme.dart';
@@ -28,11 +32,13 @@ class LaqaitApp extends StatefulWidget {
     this.authService,
     this.reportService,
     this.chatService,
+    this.notificationService,
   });
 
   final AuthService? authService;
   final ReportService? reportService;
   final ChatService? chatService;
+  final NotificationService? notificationService;
 
   @override
   State<LaqaitApp> createState() => _LaqaitAppState();
@@ -43,6 +49,10 @@ class _LaqaitAppState extends State<LaqaitApp> {
   late final ReportsProvider _reports =
       ReportsProvider(service: widget.reportService);
   late final ChatProvider _chat = ChatProvider(service: widget.chatService);
+  late final NotificationsProvider _notes =
+      NotificationsProvider(service: widget.notificationService);
+  late final StreamSubscription<MatchNotification> _alerts;
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final GoRouter _router = createRouter(_auth);
   late final AppLifecycleListener _lifecycle;
 
@@ -51,11 +61,13 @@ class _LaqaitAppState extends State<LaqaitApp> {
     super.initState();
     _auth.addListener(_onAuthChanged);
     _onAuthChanged();
+    _alerts = _notes.arrivals.listen(_showAlert);
     // Catch up on anything missed while the app was in the background.
     _lifecycle = AppLifecycleListener(onResume: () {
       if (!_auth.isSignedIn) return;
       _reports.loadReports();
       _chat.loadConversations();
+      _notes.load();
     });
   }
 
@@ -64,15 +76,32 @@ class _LaqaitAppState extends State<LaqaitApp> {
     final userId = _auth.user?.id;
     _reports.setUser(userId);
     _chat.setUser(userId);
+    _notes.setUser(userId);
+  }
+
+  /// A smart match arrived while the app is open (F6).
+  void _showAlert(MatchNotification n) {
+    final lost = _reports.byId(n.lostReportId);
+    _messenger.currentState?.showSnackBar(SnackBar(
+      content: Text(lost == null
+          ? 'Possible match for an item you lost'
+          : 'Possible match for your ${lost.title}'),
+      action: SnackBarAction(
+        label: 'View',
+        onPressed: () => _router.push('/notifications'),
+      ),
+    ));
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _alerts.cancel();
     _auth.removeListener(_onAuthChanged);
     _router.dispose();
     _reports.dispose();
     _chat.dispose();
+    _notes.dispose();
     _auth.dispose();
     super.dispose();
   }
@@ -84,12 +113,13 @@ class _LaqaitAppState extends State<LaqaitApp> {
         ChangeNotifierProvider<AuthProvider>.value(value: _auth),
         ChangeNotifierProvider<ReportsProvider>.value(value: _reports),
         ChangeNotifierProvider<ChatProvider>.value(value: _chat),
-        ChangeNotifierProvider(create: (_) => NotificationsProvider()..load()),
+        ChangeNotifierProvider<NotificationsProvider>.value(value: _notes),
         ChangeNotifierProvider(create: (_) => SavedProvider()..load()),
       ],
       child: MaterialApp.router(
         title: 'Laqait',
         debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messenger,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.system,
