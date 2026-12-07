@@ -415,7 +415,12 @@ class CampusMapData {
 
   static Future<CampusMapData> load({bool reload = false}) {
     if (reload) _loading = null;
-    final future = _loading ??= rootBundle.loadString(asset).then(parse);
+    // Decode here instead of loadString: for files over 50 KB loadString
+    // moves the work to another isolate, which never finishes in widget
+    // tests. Decoding ~70 KB once takes a few milliseconds.
+    final future = _loading ??= rootBundle.load(asset).then((bytes) => parse(
+        utf8.decode(bytes.buffer
+            .asUint8List(bytes.offsetInBytes, bytes.lengthInBytes))));
     // Forget a failed load so the next call (Retry) tries again.
     future.then((_) {}, onError: (Object _) {
       if (identical(_loading, future)) _loading = null;

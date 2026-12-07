@@ -44,6 +44,10 @@ void main() {
   });
 
   testWidgets('Valid sign in opens Home with the reports', (tester) async {
+    // A phone-sized screen, so the recent reports are on screen.
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
     await startApp(tester);
 
     await tester.enterText(
