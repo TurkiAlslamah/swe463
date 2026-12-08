@@ -1,7 +1,6 @@
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laqait/models/building.dart';
 import 'package:laqait/services/building_service.dart';
+import 'package:laqait/widgets/campus_map.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -12,25 +11,44 @@ void main() {
     expect(buildings.map((b) => b.id), containsAll(['22', 'library', '76']));
   });
 
-  test('map positions are inside the map image (0..1)', () async {
-    for (final b in await BuildingService.loadAll()) {
-      expect(b.mapX, inInclusiveRange(0, 1), reason: b.name);
-      expect(b.mapY, inInclusiveRange(0, 1), reason: b.name);
-    }
-  });
-
   test('find() returns the building or null', () async {
     final buildings = await BuildingService.loadAll();
     expect(BuildingService.find(buildings, '22')?.name, 'Building 22');
     expect(BuildingService.find(buildings, 'nope'), isNull);
   });
 
-  test('shortLabel shows the number, or Lib for the library', () {
-    const b22 = Building(id: '22', number: 22, name: 'B22', lat: 0, lon: 0);
-    const lib =
-        Building(id: 'library', number: 21, name: 'Library', lat: 0, lon: 0);
-    expect(b22.shortLabel, '22');
-    expect(lib.shortLabel, 'Lib');
-    expect(b22.mapX, 0.5);
+  test('building ids are unique', () async {
+    final buildings = await BuildingService.loadAll();
+    final ids = buildings.map((b) => b.id).toList();
+    expect(ids.toSet().length, ids.length);
+  });
+
+  test('every building has a positive number; the library is number 8',
+      () async {
+    final buildings = await BuildingService.loadAll();
+    for (final b in buildings) {
+      expect(b.number, greaterThan(0), reason: b.name);
+    }
+    final library = BuildingService.find(buildings, 'library');
+    expect(library, isNotNull);
+    expect(library!.number, 8);
+    expect(library.name, 'Library');
+  });
+
+  test('find() returns null for an unknown id or an empty list', () async {
+    final buildings = await BuildingService.loadAll();
+    expect(BuildingService.find(buildings, '999'), isNull);
+    expect(BuildingService.find(buildings, ''), isNull);
+    expect(BuildingService.find(const [], '22'), isNull);
+  });
+
+  test('every building can be found and tapped on the campus map', () async {
+    final map = await CampusMapData.load();
+    for (final b in await BuildingService.loadAll()) {
+      final center = map.centerOf(b.id);
+      expect(center, isNotNull, reason: '${b.name} has no centre on the map');
+      // Tapping the centre must select the same building (map picker).
+      expect(map.buildingAt(center!), b.id, reason: b.name);
+    }
   });
 }
