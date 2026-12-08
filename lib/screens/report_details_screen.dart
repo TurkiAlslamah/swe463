@@ -52,6 +52,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(wasSaved ? 'Removed from saved' : 'Saved'),
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () => saved.toggle(report.id),

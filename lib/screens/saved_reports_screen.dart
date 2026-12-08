@@ -63,6 +63,7 @@ class SavedReportsScreen extends StatelessWidget {
     messenger.showSnackBar(SnackBar(
       content: Text(
           title == null ? 'Removed from saved' : 'Removed "$title" from saved'),
+      persist: false,
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () async {

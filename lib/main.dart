@@ -86,6 +86,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
       content: Text(lost == null
           ? 'Possible match for an item you lost'
           : 'Possible match for your ${lost.title}'),
+      persist: false,
       action: SnackBarAction(
         label: 'View',
         onPressed: () => _router.push('/notifications'),
