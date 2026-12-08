@@ -7,7 +7,9 @@ import 'package:laqait/main.dart';
 import 'fakes.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  // Most tests start after onboarding was already seen once.
+  setUp(
+      () => SharedPreferences.setMockInitialValues({'onboarding_done': true}));
 
   Future<void> startApp(WidgetTester tester) async {
     await tester.pumpWidget(LaqaitApp(
@@ -16,7 +18,7 @@ void main() {
       chatService: FakeChatService(),
       notificationService: FakeNotificationService(),
     ));
-    // The splash screen opens Sign In by itself.
+    // The splash screen opens the next screen by itself after ~1.2 s.
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
   }
@@ -27,6 +29,25 @@ void main() {
     expect(find.text('Laqait'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Create account'), findsOneWidget);
+  });
+
+  testWidgets('First launch shows onboarding, Skip opens Sign In',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await startApp(tester);
+
+    expect(find.text('Lost it? Post it in seconds.'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('We find the match, you get it back.'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+
+    // Next launch goes straight to Sign In.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('onboarding_done'), isTrue);
   });
 
   testWidgets('Sign In rejects empty and non-KFUPM input', (tester) async {
