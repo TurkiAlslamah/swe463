@@ -153,29 +153,34 @@ so they run without a network.
 | `notifications_provider_test.dart` | Match alerts, unread count, mark read, live arrival |
 | `building_service_test.dart`, `campus_map_test.dart` | Building list and the OpenStreetMap campus map |
 
-### Manual tests (real phone, release APK)
+### Manual tests (Android emulator, release APK)
 
-Rayan fills in the Result column after running these tests on a real phone.
+Run on 8 December 2026 on the Android emulator (Pixel profile, Android 16)
+with the release APK of commit `6fd4020`, connected to the live Supabase
+project. Phone A was the emulator; phone B was the web build in Chrome,
+signed in as a second account.
 
 | ID | Feature | Steps | Expected result | Result |
 |---|---|---|---|---|
-| M1 | Sign up / in | Sign up with a Gmail address, then with an `@kfupm.edu.sa` address | Gmail is refused with a message; the KFUPM account opens Home | — |
-| M2 | F1 | Report tab → "I found something" → try to post without a photo, then take a photo with the camera and fill the form → Post report | Without a photo: error. With it: "Report posted"; the report with its photo is on Home, Search and My Account | — |
-| M3 | F2 | Report tab → "I lost something" → fill the form without a photo → Post report | Report posted; it shows under Lost reports | — |
-| M4 | F3 | Search: type "keys", then add a category, building and date chip; tap Clear all | Only matching reports, with the result count; Clear all shows every report again | — |
-| M5 | F7 | Open the full campus map; tap a building with a pin. New report → choose the building on the map | The reports of that building are listed; the chosen building is filled in the form | — |
-| M6 | F4 | Phone A opens a report of account B → Message owner → send a message | Phone B gets the message live and an unread badge on Chats | — |
-| M7 | F5 | Owner opens their report → Mark as recovered → confirm | Status becomes Recovered on both phones without refreshing | — |
-| M8 | F6 | Account A posts a lost "Casio calculator" (Electronics, Building 6); account B posts a found one in the same building | A gets a match alert live; "It's mine" opens a chat with B | — |
-| M9 | F8 | Open a report → bookmark it → Account → Saved reports → remove it → Undo | The report is listed; it disappears and comes back with Undo | — |
-| M10 | F8 failure | Open Saved reports, turn on airplane mode, pull down | Banner "Couldn't refresh your saved reports" with the time of the saved copy; the list stays | — |
-| M11 | Offline | Airplane mode → close and reopen the app → Home and Search → try to post a report | The saved copy is shown with an offline note; posting shows an error, nothing crashes | — |
-| M12 | Dark mode | Switch the phone to dark mode; open Home, Search, map, a report, Chats, Saved | Every screen is readable; the map follows the dark theme | — |
-| M13 | Sign out | Account → Sign out → confirm | Back on Sign In; signing in as another user shows only their data | — |
+| M1 | Sign up / in | Sign up with a Gmail address, then with an `@kfupm.edu.sa` address | Gmail is refused with a message; the KFUPM account opens Home | Pass. Gmail refused with "Use your @kfupm.edu.sa email"; the new KFUPM account opened Home |
+| M2 | F1 | Report tab → "I found something" → try to post without a photo, then take a photo with the camera and fill the form → Post report | Without a photo: error. With it: "Report posted"; the report with its photo is on Home, Search and My Account | Pass. Error without a photo; with a camera photo "Report posted", and the report was on Home, Search and My reports |
+| M3 | F2 | Report tab → "I lost something" → fill the form without a photo → Post report | Report posted; it shows under Lost reports | Pass. "Black notebook" (Building 9) posted and listed under Lost |
+| M4 | F3 | Search: type "keys", then add a category, building and date chip; tap Clear all | Only matching reports, with the result count; Clear all shows every report again | Pass. Text + Keys + Building 22 + date gave "1 result" (House keys); Clear all showed every report. Minor: the keyboard opens again after each filter sheet closes |
+| M5 | F7 | Open the full campus map; tap a building with a pin. New report → choose the building on the map | The reports of that building are listed; the chosen building is filled in the form | Pass. Building 6 listed its reports; the picker filled "Building 9" in the form |
+| M6 | F4 | Phone A opens a report of account B → Message owner → send a message | Phone B gets the message live and an unread badge on Chats | Pass. Phone B's Chats badge showed 1 and the message was listed with an unread count, without refreshing |
+| M7 | F5 | Owner opens their report → Mark as recovered → confirm | Status becomes Recovered on both phones without refreshing | Pass. Phone B showed Recovered without refreshing. Minor: phone B still offered "Message owner" on the recovered report |
+| M8 | F6 | Account A posts a lost "Casio calculator" (Electronics, Building 6); account B posts a found one in the same building | A gets a match alert live; "It's mine" opens a chat with B | Pass. A's bell count went up live and the match card showed both reports (Electronics, Same building, Same day); "It's mine" opened a chat with B |
+| M9 | F8 | Open a report → bookmark it → Account → Saved reports → remove it → Undo | The report is listed; it disappears and comes back with Undo | Pass. The "Saved · Undo" bar closed by itself; the report was listed, removed and brought back with Undo |
+| M10 | F8 failure | Open Saved reports, turn on airplane mode, pull down | Banner "Couldn't refresh your saved reports" with the time of the saved copy; the list stays | Pass. Banner with "Showing the copy saved on this phone at 8:20 PM" and Retry; the list stayed |
+| M11 | Offline | Airplane mode → close and reopen the app → Home and Search → try to post a report | The saved copy is shown with an offline note; posting shows an error, nothing crashes | Pass. Home and Search showed the saved copy with an offline note; posting showed "No connection. Check your internet and try again." and nothing was posted |
+| M12 | Dark mode | Switch the phone to dark mode; open Home, Search, map, a report, Chats, Saved | Every screen is readable; the map follows the dark theme | Pass. Every screen was readable and the map used its dark style |
+| M13 | Sign out | Account → Sign out → confirm | Back on Sign In; signing in as another user shows only their data | Partial. Back on Sign In, and the second user saw only their own reports, chats and alerts, but the first user's saved reports were still listed (see Known limitations) |
 
 ## Screenshots
 
-Taken on a real Android phone running the release APK (light mode).
+Taken on the Android emulator (Pixel profile, Android 16) running the
+release APK, connected to the live Supabase project (light mode). More
+screens, including the error and offline states, are in `docs/screenshots`.
 
 | Home | New report | Campus map |
 |---|---|---|
@@ -200,9 +205,11 @@ Taken on a real Android phone running the release APK (light mode).
 - There is no "forgot password" flow; Supabase Auth supports it, but the
   app has no screen for it yet.
 - Offline mode is read-only: posting, chat and match alerts need a
-  connection.
-- Saved reports are stored on the phone, so they are not shared between
-  two phones of the same user.
+  connection. When the connection comes back, Home and Search refresh with
+  pull to refresh, but the Chats list needs its Retry button.
+- Saved reports are stored on the phone, not in the account. They are not
+  shared between two phones of the same user, and if a second user signs
+  in on the same phone they see the first user's saved list (test M13).
 - The interface is in English (Arabic titles and search words work).
 - Tested on Android. The iOS project is configured (camera and photo
   permissions) but was not run on an iPhone.
@@ -214,10 +221,10 @@ Every member committed their own work to `main`. Run
 
 | Member | Main work | Evidence |
 |---|---|---|
-| Turki Alslamah | Supabase database (schema, row-level security, chat, smart-match trigger, Realtime), report data layer and offline cache, chat and notifications, campus map, theme, Home, New Report | `git log --author="TurkiAlslamah"` |
+| Turki Alslamah | Supabase database (schema, row-level security, chat, smart-match trigger, Realtime), report data layer and offline cache, chat and notifications, campus map, theme, Home, New Report, release build fixes, manual tests and screenshots | `git log --author="TurkiAlslamah"` |
 | Naif Alenizi | Sign in and sign up (Supabase Auth), form validation, splash and onboarding, Account screen, widget and validator tests, final report | `git log --author="Naif Alenizi"` |
 | Faisal Alsulami | Report details, report cards and status chips, map picker on the campus map, building data, building and card tests | `git log --author="FaisalBB33"` |
-| Rayan Alsaedi | Search with filters, Saved Reports and its failure states, skeleton loading, provider tests, README, manual tests and screenshots | `git log --author="Rayan Alsaedi"` |
+| Rayan Alsaedi | Search with filters, Saved Reports and its failure states, skeleton loading, provider tests, README | `git log --author="Rayan Alsaedi"` |
 
 ## Design
 
@@ -263,22 +270,25 @@ Main differences between the Phase 2 design and the final app:
 | `intl` | Date and time formatting | BSD-3-Clause |
 | `flutter_lints` (dev) | Lint rules for `flutter analyze` | BSD-3-Clause |
 
-- **Photos:** all item photos in the app are uploaded by its users. The
-  item photos in the Figma mock-ups were generated with Figma's AI image
-  tool; they are only in the design file and are not shipped in the app.
+- **Photos:** the app ships no photos; item photos are uploaded by its
+  users to Supabase Storage. The sample photos on the demo account's
+  reports and the item photos in the Figma mock-ups were generated with
+  Figma's AI image tool.
 
 ## AI use disclosure
 
 The team used Claude (Anthropic) through Claude Code during this project.
 It helped us to:
 
-- design the V2 screens in Figma,
+- design the V2 screens in Figma and generate the sample item photos,
 - convert the OpenStreetMap data into the app's map files,
 - draft and review code: the Supabase schema and its tests, the theme,
   the campus map widget, chat, notifications, the offline cache, the V2
   restyle of the screens, and many of the tests,
+- run the manual tests and take the screenshots: it drove the Android
+  emulator and the second account in Chrome; each result in the table is
+  what the app showed in that run,
 - draft plans and documentation, including this README.
 
 Each member read, ran and tested the code they committed, changed it
-where needed, and can explain it. The AI did not replace testing on a real device: the manual
-tests above were run on a phone.
+where needed, and can explain it.
