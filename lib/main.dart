@@ -51,6 +51,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
   late final ChatProvider _chat = ChatProvider(service: widget.chatService);
   late final NotificationsProvider _notes =
       NotificationsProvider(service: widget.notificationService);
+  late final SavedProvider _saved = SavedProvider();
   late final StreamSubscription<MatchNotification> _alerts;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final GoRouter _router = createRouter(_auth);
@@ -77,6 +78,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
     _reports.setUser(userId);
     _chat.setUser(userId);
     _notes.setUser(userId);
+    _saved.setUser(userId);
   }
 
   /// A smart match arrived while the app is open (F6).
@@ -103,6 +105,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
     _reports.dispose();
     _chat.dispose();
     _notes.dispose();
+    _saved.dispose();
     _auth.dispose();
     super.dispose();
   }
@@ -115,7 +118,7 @@ class _LaqaitAppState extends State<LaqaitApp> {
         ChangeNotifierProvider<ReportsProvider>.value(value: _reports),
         ChangeNotifierProvider<ChatProvider>.value(value: _chat),
         ChangeNotifierProvider<NotificationsProvider>.value(value: _notes),
-        ChangeNotifierProvider(create: (_) => SavedProvider()..load()),
+        ChangeNotifierProvider<SavedProvider>.value(value: _saved),
       ],
       child: MaterialApp.router(
         title: 'Laqait',

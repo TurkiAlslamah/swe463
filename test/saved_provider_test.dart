@@ -100,6 +100,42 @@ void main() {
       expect(saved.isSaved('r1'), isFalse);
       expect(saved.error, isNull);
     });
+
+    test('each account on the phone has its own list', () async {
+      SharedPreferences.setMockInitialValues({});
+      final saved = SavedProvider();
+      await saved.setUser('u1');
+      await saved.toggle('r1');
+
+      // Sign out: nothing is shown.
+      await saved.setUser(null);
+      expect(saved.ids, isEmpty);
+
+      // The next person on the same phone starts with an empty list.
+      await saved.setUser('u2');
+      expect(saved.isLoaded, isTrue);
+      expect(saved.ids, isEmpty);
+      await saved.toggle('r2');
+
+      // The first account gets its own list back.
+      await saved.setUser('u1');
+      expect(saved.ids, {'r1'});
+    });
+
+    test('the old list of the whole phone goes to the first account only',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'saved_report_ids': ['r1'],
+      });
+      final saved = SavedProvider();
+      await saved.setUser('u1');
+      expect(saved.ids, {'r1'});
+
+      await saved.setUser('u2');
+      expect(saved.ids, isEmpty);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('saved_report_ids'), isFalse);
+    });
   });
 
   group('Saved Reports screen', () {
