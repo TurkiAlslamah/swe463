@@ -3,9 +3,14 @@ import 'package:intl/intl.dart';
 
 import '../models/report.dart';
 import '../services/report_service.dart';
+import '../theme/app_colors.dart';
 import 'report_photo.dart';
+import 'status_chip.dart';
 
-/// One report row, used on Home, Search, Saved Reports and My Account.
+/// One report in a list (Home, Search, Saved Reports, My Account and the
+/// campus map sheet): photo on the left, then the Lost/Found tag (when
+/// [showType] is true), the title and "building · date".
+/// [trailing] is shown on the right, for example a bookmark button.
 class ReportCard extends StatelessWidget {
   const ReportCard({
     super.key,
@@ -20,6 +25,7 @@ class ReportCard extends StatelessWidget {
   final bool showType;
   final Widget? trailing;
 
+  /// "Today", "Yesterday", or a short date like "Nov 3".
   static String formatDate(DateTime d) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -32,36 +38,69 @@ class ReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final parts = <String>[
-      if (showType) report.type == ReportType.found ? 'Found' : 'Lost',
-      ReportService.buildingLabel(report.buildingId),
-      formatDate(report.occurredAt),
-    ];
+    final colors = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final where = ReportService.buildingLabel(report.buildingId);
+
+    // Card takes its colour, border and radius (20) from the theme.
     return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: ListTile(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: ReportPhoto(
-          url: report.photoUrl,
-          width: 48,
-          height: 48,
-          radius: 8,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ReportPhoto(
+                url: report.photoUrl,
+                width: 80,
+                height: 80,
+                radius: 14,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showType) ...[
+                      ReportTypeTag(type: report.type),
+                      const SizedBox(height: 6),
+                    ],
+                    Text(
+                      report.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on_outlined,
+                            size: 16, color: colors.textSecondary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            '$where · ${formatDate(report.occurredAt)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall
+                                ?.copyWith(color: colors.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
+            ],
+          ),
         ),
-        title: Text(
-          report.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(parts.join(' · ')),
-        trailing: trailing,
       ),
     );
   }
