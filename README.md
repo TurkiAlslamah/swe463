@@ -158,7 +158,8 @@ so they run without a network.
 Run on 8 December 2026 on the Android emulator (Pixel profile, Android 16)
 with the release APK of commit `6fd4020`, connected to the live Supabase
 project. Phone A was the emulator; phone B was the web build in Chrome,
-signed in as a second account.
+signed in as a second account. M9 and M13 were run again with the release
+APK of commit `ffc86d2`.
 
 | ID | Feature | Steps | Expected result | Result |
 |---|---|---|---|---|
@@ -174,7 +175,7 @@ signed in as a second account.
 | M10 | F8 failure | Open Saved reports, turn on airplane mode, pull down | Banner "Couldn't refresh your saved reports" with the time of the saved copy; the list stays | Pass. Banner with "Showing the copy saved on this phone at 8:20 PM" and Retry; the list stayed |
 | M11 | Offline | Airplane mode → close and reopen the app → Home and Search → try to post a report | The saved copy is shown with an offline note; posting shows an error, nothing crashes | Pass. Home and Search showed the saved copy with an offline note; posting showed "No connection. Check your internet and try again." and nothing was posted |
 | M12 | Dark mode | Switch the phone to dark mode; open Home, Search, map, a report, Chats, Saved | Every screen is readable; the map follows the dark theme | Pass. Every screen was readable and the map used its dark style |
-| M13 | Sign out | Account → Sign out → confirm | Back on Sign In; signing in as another user shows only their data | Partial. Back on Sign In, and the second user saw only their own reports, chats and alerts, but the first user's saved reports were still listed (see Known limitations) |
+| M13 | Sign out | Account → Sign out → confirm | Back on Sign In; signing in as another user shows only their data | Pass. Back on Sign In; the second user saw only their own reports, chats, alerts and saved reports, and the first user got their own saved list back after signing in again |
 
 ## Screenshots
 
@@ -207,9 +208,8 @@ screens, including the error and offline states, are in `docs/screenshots`.
 - Offline mode is read-only: posting, chat and match alerts need a
   connection. When the connection comes back, Home and Search refresh with
   pull to refresh, but the Chats list needs its Retry button.
-- Saved reports are stored on the phone, not in the account. They are not
-  shared between two phones of the same user, and if a second user signs
-  in on the same phone they see the first user's saved list (test M13).
+- Saved reports are stored on the phone (one list for each account), so
+  they are not shared between two phones of the same user.
 - The interface is in English (Arabic titles and search words work).
 - Tested on Android. The iOS project is configured (camera and photo
   permissions) but was not run on an iPhone.
